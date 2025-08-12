@@ -1,0 +1,581 @@
+# GitLab CI/CD для GeekPortal Flutter приложения
+# Теги: santa, docker
+
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  FLUTTER_VERSION: "3.28.5"
+  DART_VERSION: "3.4.4"
+  FLUTTER_HOME: "$CI_PROJECT_DIR/flutter"
+  PATH: "$FLUTTER_HOME/bin:$PATH"
+
+# Кэширование для ускорения сборки
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .pub-cache/
+    - build/
+    - .dart_tool/
+    - flutter/
+
+# Установка Flutter
+before_script:
+  - echo "Установка Flutter $FLUTTER_VERSION..."
+  - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+  - flutter doctor
+  - flutter pub get
+
+# Тестирование
+test:
+  stage: test
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip libgconf-2-4
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Запуск тестов..."
+    - flutter test
+    - flutter analyze
+    - flutter pub run build_runner build --delete-conflicting-outputs
+  artifacts:
+    reports:
+      junit: test-results.xml
+    expire_in: 1 week
+  coverage: '/All tests passed/'
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Android APK
+build_android_apk:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip openjdk-11-jdk
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Android APK..."
+    - flutter build apk --release
+  artifacts:
+    paths:
+      - build/app/outputs/flutter-apk/app-release.apk
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Android App Bundle
+build_android_aab:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip openjdk-11-jdk
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Android App Bundle..."
+    - flutter build appbundle --release
+  artifacts:
+    paths:
+      - build/app/outputs/bundle/release/app-release.aab
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для iOS Debug
+build_ios_debug:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка iOS Debug..."
+    - flutter build ios --debug --no-codesign
+  artifacts:
+    paths:
+      - build/ios/Debug-iphoneos/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для iOS Release
+build_ios_release:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка iOS Release..."
+    - flutter build ios --release --no-codesign
+  artifacts:
+    paths:
+      - build/ios/Release-iphoneos/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Web Debug
+build_web_debug:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Web Debug..."
+    - flutter build web --debug
+  artifacts:
+    paths:
+      - build/web/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Web Release
+build_web_release:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Web Release..."
+    - flutter build web --release
+  artifacts:
+    paths:
+      - build/web/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для macOS Debug
+build_macos_debug:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка macOS Debug..."
+    - flutter build macos --debug
+  artifacts:
+    paths:
+      - build/macos/Build/Products/Debug/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для macOS Release
+build_macos_release:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка macOS Release..."
+    - flutter build macos --release
+  artifacts:
+    paths:
+      - build/macos/Build/Products/Release/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Linux Debug
+build_linux_debug:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip cmake ninja-build pkg-config libgtk-3-dev
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Linux Debug..."
+    - flutter build linux --debug
+  artifacts:
+    paths:
+      - build/linux/x64/debug/bundle/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Linux Release
+build_linux_release:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip cmake ninja-build pkg-config libgtk-3-dev
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Linux Release..."
+    - flutter build linux --release
+  artifacts:
+    paths:
+      - build/linux/x64/release/bundle/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Windows Debug
+build_windows_debug:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Windows Debug..."
+    - flutter build windows --debug
+  artifacts:
+    paths:
+      - build/windows/runner/Debug/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Сборка для Windows Release
+build_windows_release:
+  stage: build
+  tags:
+    - santa
+    - docker
+  image: ubuntu:22.04
+  services:
+    - docker:dind
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git curl unzip
+    - git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+    - export PATH="$FLUTTER_HOME/bin:$PATH"
+    - flutter doctor
+    - flutter pub get
+  script:
+    - echo "Сборка Windows Release..."
+    - flutter build windows --release
+  artifacts:
+    paths:
+      - build/windows/runner/Release/
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Деплой в Docker Registry
+deploy_docker:
+  stage: deploy
+  tags:
+    - santa
+    - docker
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    - echo "Создание Docker образа..."
+    - |
+      cat > Dockerfile << 'EOF'
+      FROM ubuntu:22.04
+      
+      # Установка зависимостей
+      RUN apt-get update && apt-get install -y \
+          curl \
+          unzip \
+          git \
+          && rm -rf /var/lib/apt/lists/*
+      
+      # Установка Flutter
+      ENV FLUTTER_HOME=/flutter
+      ENV PATH=$FLUTTER_HOME/bin:$PATH
+      RUN git clone https://github.com/flutter/flutter.git -b stable $FLUTTER_HOME
+      
+      # Копирование проекта
+      WORKDIR /app
+      COPY . .
+      
+      # Установка зависимостей
+      RUN flutter pub get
+      
+      # Сборка web версии
+      RUN flutter build web --release
+      
+      # Установка nginx для раздачи статических файлов
+      RUN apt-get update && apt-get install -y nginx
+      
+      # Копирование собранных файлов
+      RUN cp -r build/web/* /var/www/html/
+      
+      # Настройка nginx
+      RUN echo 'server { listen 80; root /var/www/html; index index.html; location / { try_files $uri $uri/ /index.html; } }' > /etc/nginx/sites-available/default
+      
+      EXPOSE 80
+      CMD ["nginx", "-g", "daemon off;"]
+      EOF
+    - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
+    - docker tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE:latest
+    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+    - docker push $CI_REGISTRY_IMAGE:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+# Деплой на staging (только для develop ветки)
+deploy_staging:
+  stage: deploy
+  tags:
+    - santa
+    - docker
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "Деплой на staging окружение..."
+    - echo "Версия: $CI_COMMIT_SHA"
+    - echo "Ветка: $CI_COMMIT_REF_NAME"
+  environment:
+    name: staging
+    url: https://staging.geekportal.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+  when: manual
+
+# Деплой на production (только для main ветки и тегов)
+deploy_production:
+  stage: deploy
+  tags:
+    - santa
+    - docker
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "Деплой на production окружение..."
+    - echo "Версия: $CI_COMMIT_SHA"
+    - echo "Тег: $CI_COMMIT_TAG"
+  environment:
+    name: production
+    url: https://geekportal.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG
+  when: manual
+
+# Уведомления
+notify_success:
+  stage: .post
+  tags:
+    - santa
+    - docker
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "✅ Сборка успешно завершена!"
+    - echo "Ветка: $CI_COMMIT_REF_NAME"
+    - echo "Коммит: $CI_COMMIT_SHA"
+    - echo "Время: $(date)"
+  when: on_success
+
+notify_failure:
+  stage: .post
+  tags:
+    - santa
+    - docker
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "❌ Сборка завершилась с ошибкой!"
+    - echo "Ветка: $CI_COMMIT_REF_NAME"
+    - echo "Коммит: $CI_COMMIT_SHA"
+    - echo "Время: $(date)"
+  when: on_failure

@@ -1,0 +1,3132 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "GeekPortal API",
+    "description": "API для поиска и изучения гик-мест в вашем городе. Здесь вы найдёте кафе, бары, магазины и другие места, которые будут интересны любителям технологий, игр, науки и поп-культуры.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "GeekPortal Team",
+      "url": "https://gitlab.com/GeekportalOrg"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.geekportal.org",
+      "description": "Production server"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    },
+    {}
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Приветственная страница",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "auth": {
+                      "type": "boolean"
+                    },
+                    "logo": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "cities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/City"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekCategory"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login": {
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Вход через username/email и пароль",
+        "description": "Аутентификация пользователя с использованием username (или email) и пароля. После успешной аутентификации возвращается токен доступа и информация о пользователе.\n\n**Примечания:**\n- В поле username можно указать как username, так и email пользователя\n- Токен должен быть включен в заголовок Authorization для последующих запросов\n- Формат заголовка: `Bearer <token>`",
+        "operationId": "loginUser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": 1,
+                    "username": "nickjayrussell",
+                    "email": "nickjayrussell@my.com",
+                    "title": "nickjayrussell",
+                    "description": "",
+                    "photo": null,
+                    "roles": [
+                      {
+                        "name": "user"
+                      }
+                    ],
+                    "favorites_count": 0,
+                    "visited_count": 0,
+                    "wanted_count": 0
+                  },
+                  "token": "1|laravel_sanctum_token..."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверные учетные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Неверные учетные данные"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка валидации",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object"
+                    }
+                  },
+                  "example": {
+                    "message": "Ошибка валидации",
+                    "errors": {
+                      "username": [
+                        "Поле username обязательно для заполнения"
+                      ],
+                      "password": [
+                        "Поле password обязательно для заполнения"
+                      ],
+                      "device_name": [
+                        "Поле device_name обязательно для заполнения"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Слишком много попыток входа",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Слишком много попыток входа. Пожалуйста, попробуйте позже."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/telegram": {
+      "post": {
+        "summary": "Аутентификация через Telegram",
+        "description": "Аутентификация пользователя через Telegram Login Widget",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id", "first_name", "hash"],
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "description": "Telegram user ID"
+                  },
+                  "first_name": {
+                    "type": "string",
+                    "description": "Имя пользователя в Telegram"
+                  },
+                  "last_name": {
+                    "type": "string",
+                    "description": "Фамилия пользователя в Telegram"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Username в Telegram"
+                  },
+                  "photo_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "URL аватара пользователя"
+                  },
+                  "hash": {
+                    "type": "string",
+                    "description": "Хеш для проверки подлинности"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Неверные данные Telegram"
+          }
+        }
+      }
+    },
+    "/register": {
+      "post": {
+        "summary": "Регистрация нового пользователя",
+        "tags": [
+          "Аутентификация"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Пользователь успешно зарегистрирован",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "User registered successfully"
+                    },
+                    "user": {
+                      "$ref": "#/components/schemas/GeekProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка валидации",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "errors": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login/swiftapp": {
+      "post": {
+        "summary": "Аутентификация для Swift приложения",
+        "description": "Специальный endpoint для аутентификации мобильного приложения",
+        "tags": [
+          "Аутентификация"
+        ],
+        "parameters": [
+          {
+            "name": "X-GeekPortal-DeviceId",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Идентификатор устройства"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "description": "Имя пользователя",
+                    "default": "nickjayrussell"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Некорректный запрос"
+          }
+        }
+      }
+    },
+    "/email/verify/{id}": {
+      "get": {
+        "summary": "Подтверждение email адреса",
+        "description": "Подтверждает email адрес пользователя по переданному ID",
+        "tags": [
+          "Аутентификация"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID пользователя для подтверждения email"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Email успешно подтвержден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Email успешно подтвержден"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email уже подтвержден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Email уже подтвержден"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Пользователь не найден"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "summary": "Выход из системы",
+        "tags": [
+          "Аутентификация"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный выход из системы"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Получить информацию о текущем пользователе",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/GeekProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          }
+        }
+      }
+    },
+    "/geek": {
+      "get": {
+        "summary": "Получить информацию о текущем пользователе",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/GeekProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          }
+        }
+      },
+      "post": {
+        "summary": "Обновить информацию о пользователе",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "showAdult": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешное обновление",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "geek": {
+                      "$ref": "#/components/schemas/GeekProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Пользователь не найден"
+          }
+        }
+      }
+    },
+    "/geek/places/{list}": {
+      "get": {
+        "summary": "Получение списков мест пользователя",
+        "description": "Возвращает места из указанного списка пользователя (favorites, visited, wanted)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["favorites", "visited", "wanted"]
+            },
+            "description": "Тип списка мест"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список мест",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekPlace"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          }
+        }
+      }
+    },
+    "/places": {
+      "get": {
+        "summary": "Список всех мест",
+        "description": "Возвращает список всех гик-мест с возможностью фильтрации",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Фильтр по городу"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Фильтр по категории"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Поиск по названию или описанию"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "Номер страницы"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": "Количество элементов на странице"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список мест",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekPlace"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Создание нового места",
+        "description": "Создает новое гик-место",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "city_name", "category_url"],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "Geek Cafe"
+                  },
+                  "description": {
+                    "type": "string",
+                    "example": "Уютное кафе для гиков"
+                  },
+                  "text": {
+                    "type": "string",
+                    "example": "Подробное описание места..."
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "format": "double",
+                    "example": 55.7558
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "format": "double",
+                    "example": 37.6176
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://geekcafe.ru"
+                  },
+                  "city_name": {
+                    "type": "string",
+                    "example": "Москва"
+                  },
+                  "is_adult": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "open_text": {
+                    "type": "string",
+                    "example": "Ежедневно с 10:00 до 22:00"
+                  },
+                  "work_time": {
+                    "type": "string",
+                    "example": "10:00-22:00"
+                  },
+                  "address": {
+                    "type": "string",
+                    "example": "ул. Тверская, 1"
+                  },
+                  "address_full": {
+                    "type": "string",
+                    "example": "г. Москва, ул. Тверская, д. 1"
+                  },
+                  "category_url": {
+                    "type": "string",
+                    "example": "cafe"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Место создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeekPlace"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      }
+    },
+    "/places/{id}": {
+      "get": {
+        "summary": "Получение информации о месте",
+        "description": "Возвращает подробную информацию о конкретном месте",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о месте",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeekPlace"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Место не найдено"
+          }
+        }
+      },
+      "put": {
+        "summary": "Обновление места",
+        "description": "Обновляет информацию о месте",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "city_name": {
+                    "type": "string"
+                  },
+                  "is_adult": {
+                    "type": "boolean"
+                  },
+                  "open_text": {
+                    "type": "string"
+                  },
+                  "work_time": {
+                    "type": "string"
+                  },
+                  "address": {
+                    "type": "string"
+                  },
+                  "address_full": {
+                    "type": "string"
+                  },
+                  "category_url": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Место обновлено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeekPlace"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление места",
+        "description": "Удаляет место",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Место удалено"
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          }
+        }
+      }
+    },
+    "/places/{id}/favorites": {
+      "post": {
+        "summary": "Добавление в избранное",
+        "description": "Добавляет место в список избранного пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место добавлено в избранное",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Added to favorites"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "409": {
+            "description": "Место уже в списке",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Already in favorites"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление из избранного",
+        "description": "Удаляет место из списка избранного пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место удалено из избранного",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Removed from favorites"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено или не в списке"
+          }
+        }
+      }
+    },
+    "/places/{id}/visited": {
+      "post": {
+        "summary": "Добавление в посещённые",
+        "description": "Добавляет место в список посещённых мест пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место добавлено в посещённые",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Added to visited"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "409": {
+            "description": "Место уже в списке",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Already in visited"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление из посещённых",
+        "description": "Удаляет место из списка посещённых мест пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место удалено из посещённых",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Removed from visited"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено или не в списке"
+          }
+        }
+      }
+    },
+    "/places/{id}/wanted": {
+      "post": {
+        "summary": "Добавление в желаемые",
+        "description": "Добавляет место в список желаемых мест пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место добавлено в желаемые",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Added to wanted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "409": {
+            "description": "Место уже в списке",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Already in wanted"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление из желаемых",
+        "description": "Удаляет место из списка желаемых мест пользователя",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Место удалено из желаемых",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Removed from wanted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено или не в списке"
+          }
+        }
+      }
+    },
+    "/places/{id}/comments": {
+      "get": {
+        "summary": "Список комментариев",
+        "description": "Возвращает список комментариев к месту",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список комментариев",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Comment"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Место не найдено"
+          }
+        }
+      },
+      "post": {
+        "summary": "Добавление комментария",
+        "description": "Добавляет новый комментарий к месту",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "example": "Отличное место! Обязательно вернусь снова."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Комментарий добавлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      }
+    },
+    "/places/{id}/contacts": {
+      "get": {
+        "summary": "Список контактов",
+        "description": "Возвращает список контактов места",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список контактов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Contact"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Место не найдено"
+          }
+        }
+      },
+      "post": {
+        "summary": "Добавление контакта",
+        "description": "Добавляет новый контакт к месту",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID места"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["type", "value"],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["phone", "email", "website", "telegram", "vk", "instagram"],
+                    "example": "phone"
+                  },
+                  "value": {
+                    "type": "string",
+                    "example": "+7 (999) 123-45-67"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Контакт добавлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "404": {
+            "description": "Место не найдено"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "summary": "Список категорий",
+        "description": "Возвращает список всех категорий мест",
+        "responses": {
+          "200": {
+            "description": "Список категорий",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekCategory"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categories/{url}": {
+      "get": {
+        "summary": "Информация о категории",
+        "description": "Возвращает информацию о конкретной категории",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "URL категории"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о категории",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeekCategory"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Категория не найдена"
+          }
+        }
+      }
+    },
+    "/cities": {
+      "get": {
+        "summary": "Список городов",
+        "description": "Возвращает список всех поддерживаемых городов",
+        "responses": {
+          "200": {
+            "description": "Список городов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/City"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cities/{id}": {
+      "get": {
+        "summary": "Информация о городе",
+        "description": "Возвращает информацию о конкретном городе",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID города"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о городе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/City"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Город не найден"
+          }
+        }
+      }
+    },
+    "/geocoder": {
+      "post": {
+        "summary": "Геокодирование адреса через DaData API",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "example": "Москва, ул. Тверская, д. 1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешное геокодирование",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocodingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка геокодирования",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Координаты не найдены",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "qc_geo": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "Получение статистики",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ"
+          }
+        }
+      }
+    },
+    "/posts": {
+      "get": {
+        "summary": "Список постов профилей",
+        "description": "Возвращает список постов пользователей с возможностью фильтрации",
+        "tags": ["Посты"],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Поиск по заголовку и тексту"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["draft", "pending", "published", "rejected"]
+            },
+            "description": "Фильтр по статусу поста"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["text", "image", "video"]
+            },
+            "description": "Фильтр по типу поста"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["created_at", "updated_at", "views_count", "title"]
+            },
+            "description": "Сортировка (по умолчанию created_at)"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"]
+            },
+            "description": "Направление сортировки (по умолчанию desc)"
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Фильтр по ID профиля автора"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "Номер страницы"
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 15
+            },
+            "description": "Количество элементов на странице"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список постов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekProfilePostShort"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Создание поста",
+        "description": "Создает новый пост в профиле пользователя",
+        "tags": ["Посты"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "text", "type", "status"],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "Мой первый пост о гик-местах"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9\\-]+$",
+                    "example": "my-first-post"
+                  },
+                  "text": {
+                    "type": "string",
+                    "example": "Это подробный текст моего поста..."
+                  },
+                  "cover": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Обложка поста (изображение)"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["text", "image", "video"],
+                    "example": "text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["draft", "pending"],
+                    "example": "draft"
+                  },
+                  "public_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Дата отложенной публикации (для статуса pending)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Пост создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GeekProfilePost"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Пост успешно создан"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      }
+    },
+    "/posts/popular": {
+      "get": {
+        "summary": "Популярные посты",
+        "description": "Возвращает топ популярных постов по количеству просмотров",
+        "tags": ["Посты"],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "default": 10 },
+            "description": "Количество постов в выдаче"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список популярных постов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekProfilePostShort"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts/{identifier}": {
+      "get": {
+        "summary": "Получение поста",
+        "description": "Возвращает подробную информацию о посте по UUID или URL",
+        "tags": ["Посты"],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "UUID или URL поста"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о посте",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GeekProfilePost"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Нет прав для просмотра"
+          },
+          "404": {
+            "description": "Пост не найден"
+          }
+        }
+      },
+      "put": {
+        "summary": "Обновление поста",
+        "description": "Обновляет информацию о посте",
+        "tags": ["Посты"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "UUID или URL поста"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9\\-]+$"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "cover": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["text", "image", "video"]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": ["draft", "pending", "published", "rejected"]
+                  },
+                  "public_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Пост обновлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GeekProfilePost"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Пост успешно обновлен"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "403": {
+            "description": "Нет прав для редактирования"
+          },
+          "404": {
+            "description": "Пост не найден"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление поста",
+        "description": "Удаляет пост",
+        "tags": ["Посты"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "UUID или URL поста"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Пост удален",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "Пост успешно удален"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "403": {
+            "description": "Нет прав для удаления"
+          },
+          "404": {
+            "description": "Пост не найден"
+          }
+        }
+      }
+    },
+    "/profiles/{profileId}/posts": {
+      "get": {
+        "summary": "Посты конкретного профиля",
+        "description": "Возвращает список постов определенного пользователя",
+        "tags": ["Посты"],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID профиля"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["draft", "pending", "published", "rejected"]
+            },
+            "description": "Фильтр по статусу (доступно только автору или админам)"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 15
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список постов профиля",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GeekProfilePostShort"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Профиль не найден"
+          }
+        }
+      }
+    },
+    "/posts/{id}/publish": {
+      "post": {
+        "summary": "Публикация поста (админы)",
+        "description": "Публикует пост после модерации (только для админов и менеджеров)",
+        "tags": ["Посты", "Модерация"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID поста"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пост опубликован",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GeekProfilePost"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Пост опубликован"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "403": {
+            "description": "Нет прав на публикацию"
+          },
+          "404": {
+            "description": "Пост не найден"
+          }
+        }
+      }
+    },
+    "/posts/{id}/reject": {
+      "post": {
+        "summary": "Отклонение поста (админы)",
+        "description": "Отклоняет пост с комментарием (только для админов и менеджеров)",
+        "tags": ["Посты", "Модерация"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID поста"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["comment"],
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "example": "Пост содержит недопустимый контент"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Пост отклонен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GeekProfilePost"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Пост отклонен"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не авторизован"
+          },
+          "403": {
+            "description": "Нет прав на модерацию"
+          },
+          "404": {
+            "description": "Пост не найден"
+          },
+          "422": {
+            "description": "Ошибки валидации"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeekProfile"
+          },
+          "token": {
+            "type": "string",
+            "description": "Токен аутентификации Laravel Sanctum"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Иван Иванов"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "ivan@example.com"
+          },
+          "email_verified_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GeekProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "photo": {
+            "type": "string",
+            "format": "uri"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "favorites_count": {
+            "type": "integer",
+            "description": "Количество мест в избранном"
+          },
+          "visited_count": {
+            "type": "integer",
+            "description": "Количество посещенных мест"
+          },
+          "wanted_count": {
+            "type": "integer",
+            "description": "Количество мест в списке желаемых"
+          },
+          "showAdult": {
+            "type": "boolean",
+            "description": "Показывать ли контент 18+"
+          },
+          "favorites_ids": {
+            "type": "array",
+            "description": "Список ID мест в избранном",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "visited_ids": {
+            "type": "array",
+            "description": "Список ID посещенных мест",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "wanted_ids": {
+            "type": "array",
+            "description": "Список ID мест в списке желаемых",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GeekPlace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID места"
+          },
+          "title": {
+            "type": "string",
+            "description": "Название места"
+          },
+          "description": {
+            "type": "string",
+            "description": "Краткое описание места"
+          },
+          "text": {
+            "type": "string",
+            "description": "Полное описание места"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Широта"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "description": "Долгота"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL места"
+          },
+          "city_name": {
+            "type": "string",
+            "description": "Название города"
+          },
+          "is_adult": {
+            "type": "boolean",
+            "description": "Контент 18+"
+          },
+          "open_text": {
+            "type": "string",
+            "description": "Текст о времени работы"
+          },
+          "work_time": {
+            "type": "string",
+            "description": "Время работы"
+          },
+          "address": {
+            "type": "string",
+            "description": "Адрес"
+          },
+          "address_full": {
+            "type": "string",
+            "description": "Полный адрес"
+          },
+          "category_url": {
+            "type": "string",
+            "description": "URL категории"
+          },
+          "logo": {
+            "type": "string",
+            "description": "Путь к логотипу"
+          },
+          "photo": {
+            "type": "string",
+            "description": "Путь к фото"
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Активность места"
+          },
+          "photo_url": {
+            "type": "string",
+            "description": "URL фото"
+          },
+          "logo_url": {
+            "type": "string",
+            "description": "URL логотипа"
+          },
+          "favorites_count": {
+            "type": "integer",
+            "description": "Количество добавлений в избранное"
+          },
+          "visited_count": {
+            "type": "integer",
+            "description": "Количество посещений"
+          },
+          "wanted_count": {
+            "type": "integer",
+            "description": "Количество желаний посетить"
+          },
+          "comments_count": {
+            "type": "integer",
+            "description": "Количество комментариев"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата создания"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата обновления"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "category": {
+            "$ref": "#/components/schemas/GeekCategory"
+          },
+          "galleries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeekPlaceGallery"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeekPlaceContact"
+            }
+          }
+        }
+      },
+      "GeekCategory": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "URL категории",
+            "example": "food"
+          },
+          "front_name": {
+            "type": "string",
+            "description": "Отображаемое название категории",
+            "example": "Еда/Бары/Рестораны"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "parent_id": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "City": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "description": "Название города",
+            "example": "Москва"
+          },
+          "url_name": {
+            "type": "string",
+            "description": "URL-имя города",
+            "example": "moscow"
+          },
+          "title": {
+            "type": "string",
+            "description": "Заголовок города",
+            "example": "Город Москва"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "float",
+            "description": "Широта",
+            "example": 55.7558
+          },
+          "longitude": {
+            "type": "number",
+            "format": "float",
+            "description": "Долгота",
+            "example": 37.6173
+          },
+          "front_name_array": {
+            "type": "object",
+            "description": "Массив склонений названия города",
+            "properties": {
+              "im": {
+                "type": "string",
+                "description": "Именительный падеж",
+                "example": "Москва"
+              },
+              "rod": {
+                "type": "string",
+                "description": "Родительный падеж",
+                "example": "Москвы"
+              },
+              "dat": {
+                "type": "string",
+                "description": "Дательный падеж",
+                "example": "Москве"
+              },
+              "vin": {
+                "type": "string",
+                "description": "Винительный падеж",
+                "example": "Москву"
+              },
+              "tvor": {
+                "type": "string",
+                "description": "Творительный падеж",
+                "example": "Москвой"
+              },
+              "pred": {
+                "type": "string",
+                "description": "Предложный падеж",
+                "example": "Москве"
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "text": {
+            "type": "string",
+            "example": "Отличное место! Обязательно вернусь снова."
+          },
+          "user_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "geek_place_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Contact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": ["phone", "email", "website", "telegram", "vk", "instagram"],
+            "example": "phone"
+          },
+          "value": {
+            "type": "string",
+            "example": "+7 (999) 123-45-67"
+          },
+          "geek_place_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "current_page": {
+            "type": "integer",
+            "example": 1
+          },
+          "last_page": {
+            "type": "integer",
+            "example": 10
+          },
+          "per_page": {
+            "type": "integer",
+            "example": 20
+          },
+          "total": {
+            "type": "integer",
+            "example": 200
+          }
+        }
+      },
+      "GeekPlaceComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string",
+            "description": "Текст комментария",
+            "example": "Отличное место! Всем рекомендую"
+          },
+          "geek_profile_id": {
+            "type": "integer",
+            "description": "ID профиля автора"
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "Одобрен ли комментарий"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/GeekProfile"
+          }
+        }
+      },
+      "GeekPlaceContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID контакта"
+          },
+          "type": {
+            "type": "string",
+            "description": "Тип контакта"
+          },
+          "value": {
+            "type": "string",
+            "description": "Значение контакта"
+          },
+          "is_public": {
+            "type": "boolean",
+            "description": "Публичный контакт"
+          },
+          "info": {
+            "type": "string",
+            "description": "Дополнительная информация",
+            "example": "Основной телефон"
+          },
+          "order": {
+            "type": "integer",
+            "description": "Порядок отображения",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GeekPlaceGalleryType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID типа галереи"
+          },
+          "name": {
+            "type": "string",
+            "description": "Название типа галереи"
+          },
+          "front_name": {
+            "type": "string",
+            "example": "Внутри здания"
+          },
+          "icon": {
+            "type": "string",
+            "example": "building"
+          },
+          "color": {
+            "type": "string",
+            "example": "#4CAF50"
+          },
+          "description": {
+            "type": "string",
+            "example": "Фотографии интерьера помещения"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GeekPlaceGallery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID галереи"
+          },
+          "name": {
+            "type": "string",
+            "description": "Название галереи"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Галерея по умолчанию"
+          },
+          "is_public": {
+            "type": "boolean",
+            "description": "Публичная галерея"
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание галереи"
+          },
+          "front_name": {
+            "type": "string",
+            "description": "Отображаемое название"
+          },
+          "icon": {
+            "type": "string",
+            "description": "Иконка"
+          },
+          "color": {
+            "type": "string",
+            "description": "Цвет"
+          },
+          "type": {
+            "$ref": "#/components/schemas/GeekPlaceGalleryType"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeekPlacePhoto"
+            }
+          }
+        }
+      },
+      "GeekPlacePhoto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID фото"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL фото"
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "description": "URL миниатюры"
+          },
+          "order": {
+            "type": "integer",
+            "description": "Порядок в галерее"
+          },
+          "disk": {
+            "type": "string",
+            "example": "public"
+          },
+          "is_moderated": {
+            "type": "boolean",
+            "example": true
+          },
+          "metadata": {
+            "type": "object",
+            "example": {
+              "width": 1920,
+              "height": 1080,
+              "mime_type": "image/jpeg"
+            }
+          },
+          "size": {
+            "type": "number",
+            "format": "float",
+            "example": 1024.5
+          },
+          "latitude": {
+            "type": "number",
+            "format": "float",
+            "example": 55.7558
+          },
+          "longitude": {
+            "type": "number",
+            "format": "float",
+            "example": 37.6173
+          },
+          "uploaded_by": {
+            "type": "integer",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploadedBy": {
+            "$ref": "#/components/schemas/GeekProfile"
+          }
+        }
+      },
+      "GeocodingResponse": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "float"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "float"
+          },
+          "precision": {
+            "type": "string",
+            "enum": [
+              "Точные координаты дома",
+              "Ближайший дом",
+              "Улица",
+              "Населенный пункт",
+              "Город",
+              "Неизвестная точность"
+            ]
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "john_doe"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "john@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "secure_password123"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "device_name"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Логин пользователя или email",
+            "example": "nickjayrussell"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Пароль пользователя",
+            "example": "GeekPortal"
+          },
+          "device_name": {
+            "type": "string",
+            "description": "Имя устройства для токена",
+            "example": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeekProfile"
+          },
+          "token": {
+            "type": "string",
+            "example": "1|laravel_sanctum_token..."
+          }
+        }
+      },
+      "GeekProfilePost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID поста"
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID поста"
+          },
+          "title": {
+            "type": "string",
+            "description": "Заголовок поста"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL поста"
+          },
+          "text": {
+            "type": "string",
+            "description": "Полный текст поста"
+          },
+          "cover_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL обложки поста"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["text", "image", "video"],
+            "description": "Тип поста"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "pending", "published", "rejected"],
+            "description": "Статус поста"
+          },
+            "views_count": {
+              "type": "integer",
+              "description": "Количество просмотров"
+            },
+          "public_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Дата публикации"
+          },
+          "moderated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Дата модерации"
+          },
+          "moderation_comment": {
+            "type": "string",
+            "nullable": true,
+            "description": "Комментарий модератора (только для автора и админов)"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата создания"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата обновления"
+          },
+          "author": {
+            "$ref": "#/components/schemas/GeekProfile",
+            "description": "Автор поста"
+          }
+        }
+      },
+      "GeekProfilePostShort": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID поста"
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid",
+            "description": "UUID поста"
+          },
+          "title": {
+            "type": "string",
+            "description": "Заголовок поста"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL поста"
+          },
+          "text": {
+            "type": "string",
+            "description": "Краткий текст поста (до 200 символов)"
+          },
+          "cover_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL обложки поста"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["text", "image", "video"],
+            "description": "Тип поста"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "pending", "published", "rejected"],
+            "description": "Статус поста"
+          },
+            "views_count": {
+              "type": "integer",
+              "description": "Количество просмотров"
+            },
+          "public_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Дата публикации"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Дата создания"
+          },
+          "author": {
+            "$ref": "#/components/schemas/GeekProfile",
+            "description": "Автор поста"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "token",
+        "description": "Токен аутентификации Laravel Sanctum. Получите токен через endpoint /login и используйте в заголовке Authorization: Bearer <token>"
+      }
+    }
+  }
+}
